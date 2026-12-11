@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install openpyxl
+      - run: pip install openpyxl xlrd
       - run: python scripts/update.py ${{ github.event.inputs.days || 10 }}
       - run: |
           git config user.name "cbas-bot"
