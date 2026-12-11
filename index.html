@@ -1,102 +1,94 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>CBAS 拆解行情儀表板</title>
-<meta name="claude:search" content="CB Desk 用的 CBAS（資產交換）行情儀表板。上傳櫃買中心選擇權端與固定收益端日報表後，顯示每日拆解張數、名目本金集中度、權利金反推的拆解利率，以及固定端利率區間與走勢。類似可轉債資產交換的行情追蹤工具。">
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>CBAS 拆解行情分析</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-:root{--bg:#f4f6f5;--p:#fff;--ink:#14231f;--mu:#5d6d68;--ln:#d9e1de;--a:#0e6b58;--b:#c2571a;--soft:#e2f0ec;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1513;--p:#16201d;--ink:#e2ece8;--mu:#93a59f;--ln:#27352f;--a:#4fc3a6;--b:#f09050;--soft:#1b2d28;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0e1513;--p:#16201d;--ink:#e2ece8;--mu:#93a59f;--ln:#27352f;--a:#4fc3a6;--b:#f09050;--soft:#1b2d28;color-scheme:dark}
+:root{--bg:#f4f6f5;--p:#fff;--ink:#14231f;--mu:#5d6d68;--ln:#d9e1de;--a:#0e6b58;--b:#c2571a;--c3:#6b4fb8;--c4:#b08d10;--soft:#e2f0ec;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1513;--p:#16201d;--ink:#e2ece8;--mu:#93a59f;--ln:#27352f;--a:#4fc3a6;--b:#f09050;--c3:#a48cf0;--c4:#e0c050;--soft:#1b2d28;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1513;--p:#16201d;--ink:#e2ece8;--mu:#93a59f;--ln:#27352f;--a:#4fc3a6;--b:#f09050;--c3:#a48cf0;--c4:#e0c050;--soft:#1b2d28;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
-.w{max-width:1200px;margin:0 auto;padding:18px max(14px,env(safe-area-inset-left,0px)) 40px max(14px,env(safe-area-inset-right,0px))}
-h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 8px}.mu{color:var(--mu);font-size:12.5px}
-.n{font-variant-numeric:tabular-nums}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.w{max-width:1240px;margin:0 auto;padding:18px max(14px,env(safe-area-inset-left,0px)) 40px max(14px,env(safe-area-inset-right,0px))}
+h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 6px}.mu{color:var(--mu);font-size:12.5px;margin:2px 0 6px}.n{font-variant-numeric:tabular-nums}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
 button,select,input{font:inherit;color:var(--ink);background:var(--p);border:1px solid var(--ln);border-radius:6px;padding:6px 10px}
-button{cursor:pointer}button.pri{background:var(--a);color:#fff;border-color:var(--a)}
-.drop{flex:1 1 280px;border:1.5px dashed var(--a);border-radius:8px;padding:10px 14px;background:var(--soft);cursor:pointer}
-.drop.on{background:var(--p)}
-.k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:6px 0 14px}
-.k div,.box{background:var(--p);border:1px solid var(--ln);border-radius:8px;padding:12px}
-.k b{display:block;font-size:22px;font-weight:600}
-.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
-.tw{overflow-x:auto;margin-top:6px}table{border-collapse:collapse;width:100%;min-width:640px}
-th,td{padding:6px 9px;border-bottom:1px solid var(--ln);text-align:right;white-space:nowrap}
-th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}th{color:var(--mu);font-weight:500;font-size:12px}
+button{cursor:pointer}button.on{background:var(--a);color:#fff;border-color:var(--a)}
+.k{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:6px 0 14px}
+.k div,.box{background:var(--p);border:1px solid var(--ln);border-radius:8px;padding:12px}.k b{display:block;font-size:21px;font-weight:600}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-bottom:12px}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:620px}
+th,td{padding:6px 9px;border-bottom:1px solid var(--ln);text-align:right;white-space:nowrap}th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}th{color:var(--mu);font-weight:500;font-size:12px}
 tr[data-c]{cursor:pointer}tr[data-c]:hover,tr.s{background:var(--soft)}
-td input{width:70px;text-align:right;padding:3px 6px}
 svg{width:100%;height:auto;display:block}.lg span{margin-right:12px;font-size:12px}.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
-.empty{color:var(--mu);padding:20px 0;text-align:center}
-:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.hb{display:grid;grid-template-columns:96px 1fr 64px;gap:6px;align-items:center;margin:3px 0;font-size:12.5px}.hb i{height:12px;background:var(--a);border-radius:3px;display:block}.hb b{text-align:right;font-weight:500}
+.empty{color:var(--mu);padding:16px 0;text-align:center}:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 </style></head><body><div class="w">
-<h1>CBAS 拆解行情儀表板</h1>
-<p class="mu">資料：櫃買中心資產交換日報表（選擇權端 CBdas001、固定收益端 CBdas002）。1 張以面額 10 萬元計。</p>
-<div class="bar"><label class="drop" id="drop" tabindex="0">把下載的日報表（.csv、.xls、.xlsx，可一次多個）拖到這裡，或點擊選檔<input id="fi" type="file" multiple accept=".csv,.txt,.xls,.xlsx" hidden></label>
-<button id="demo">載入範例（12/09）</button><button id="clr">清除資料</button></div>
-<div class="bar"><label>日期 <select id="dt"></select></label><label>手續費 <input id="fee" type="number" step="0.01" value="0.15" style="width:70px"></label><span class="mu" id="msg" role="status"></span></div>
+<h1>CBAS 拆解行情分析</h1>
+<p class="mu">資料：櫃買中心資產交換日報表（選擇權端、固定收益端），每個工作日自動更新。1 張 = 面額 10 萬元。</p>
+<div class="bar" id="pre"><button data-n="5">近一週</button><button data-n="22">近一月</button><button data-n="66">近一季</button><button data-n="0">全部</button>
+<label>從 <input type="date" id="fr"></label><label>到 <input type="date" id="to"></label></div>
+<div class="bar"><label>分群 <select id="sg"></select></label><label>年期 <select id="stt"><option value="">全部</option><option>1</option><option>2</option><option>3</option></select></label><label>手續費 <input id="fee" type="number" step="0.01" value="0.15" style="width:70px"></label><span class="mu" id="msg" role="status"></span></div>
 <div id="app"></div>
-<p class="mu">資料只存在你自己的瀏覽器，不會上傳，也不會與同事共用。隱含拆解利率 =（平均權利金 −（CB 價 − 100）− 手續費）÷（100 × 契約年數）。固定端的高低端筆數，是假設所有成交只落在最高與最低兩個利率，用平均利率反推，僅為估計。</p>
+<p class="mu">分群：有銀行擔保者自成一組；無擔保者依內部信用評等分為低風險（1–3 級）、中風險（4–5 級）、高風險（6 級以上）。TCRI 為 TEJ 付費資料，沒有免費來源，所以改用內部評等，評等快照取自信用分析頁，新發行的可轉債會歸入「未分類」。</p>
+<p class="mu">隱含拆解利率 =（平均權利金 −（CB 均價 − 100）− 手續費）÷（100 × 年期），CB 均價取當日櫃買中心行情。固定端的高低端張數，假設平均利率為名目加權、成交只落在最高與最低兩個利率，屬估計值。</p>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const num=x=>+String(x).replace(/,/g,""),f=(x,d=2)=>x==null||!isFinite(x)?"—":x.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
-let AUTO={cb:{}},db={opt:{},fix:{}},px={},sel=null,code=null;
-try{db=JSON.parse(localStorage.getItem("cbas-db"))||db;px=JSON.parse(localStorage.getItem("cbas-px"))||px}catch(e){}
-const save=()=>{try{localStorage.setItem("cbas-db",JSON.stringify(db));localStorage.setItem("cbas-px",JSON.stringify(px))}catch(e){}};
-const R=(a)=>a.map(r=>({c:r[0],nm:r[1],amt:r[2],tx:r[3],lo:r[4],hi:r[5],av:r[6],t:r[7]}));
-const DEMO={opt:R([["140202","遠東新E2永",5e5,1,.26,.26,.26,1],["15602","中砂二",3.3e6,9,38.46,41.08,39.5152,3],["15697","濱川七",5e5,3,23.89,24.44,24.12,2],["23031","聯電一",3.3e6,9,12.885,16.86,13.9221,3],["23032","聯電二",2.1e6,4,19.88,20.23,20.0029,3],["23444","華邦電四",5.65e7,3,17.93,20.38,20.2852,3]]),
-fix:R([["23031","聯電一",5e7,1,5,5,5,3],["33247","雙鴻七",1.76e7,2,5,5,5,3],["36913","碩禾三",1e7,1,3.75,3.75,3.75,1],["47642","雙鍵二",7.5e6,1,3.75,3.75,3.75,3],["62236","旺矽六",2e7,1,5,5,5,3],["77111","永擎一",6.795e8,6,6.3,7,6.3966,2]])};
-async function readF(file){
-  if(/\.xlsx?$/i.test(file.name)){const wb=XLSX.read(await file.arrayBuffer(),{type:"array"}),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:""});return{head:rows.slice(0,4).flat().join(" "),rows}}
-  const buf=await file.arrayBuffer();let t;try{t=new TextDecoder("utf-8",{fatal:true}).decode(buf)}catch(e){t=new TextDecoder("big5").decode(buf)}
-  const rows=t.split(/\r?\n/).map(l=>(l.includes("\t")?l.split("\t"):l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)).map(c=>c.replace(/^"|"$/g,"").trim()));
-  return{head:t.slice(0,800),rows}}
-function parse(o){
-  const kind=/Fixed Income|固定收益/.test(o.head)?"fix":/Option|選擇權/.test(o.head)?"opt":null,m=o.head.match(/(\d{4})\/(\d{1,2})\/(\d{1,2})/);
-  if(!kind||!m)return null;const d=`${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`,out=[];
-  for(const r of o.rows){const v=r.map(x=>String(x).trim()).filter(x=>x!=="");
-    if(v.length>=8&&/^[0-9A-Z]{4,7}$/.test(v[0])&&isFinite(num(v[2])))out.push({c:v[0],nm:v[1],amt:num(v[2]),tx:num(v[3]),lo:num(v[4]),hi:num(v[5]),av:num(v[6]),t:num(v[7])})}
-  return out.length?{kind,d,rows:out}:null}
-async function load(files){let ok=0,bad=[];for(const fl of files){try{const p=parse(await readF(fl));if(p){db[p.kind][p.d]=p.rows;ok++}else bad.push(fl.name)}catch(e){bad.push(fl.name)}}
-  save();$("#msg").textContent=`已匯入 ${ok} 個檔案`+(bad.length?`；無法辨識：${bad.join("、")}（請確認是 CBdas001 或 CBdas002 的日報表）`:"");sel=null;render()}
-const sum=(a,k)=>a.reduce((s,r)=>s+r[k],0),dates=()=>[...new Set([...Object.keys(db.opt),...Object.keys(db.fix)])].sort();
-function chart(el,lab,S,fmt){
-  const W=640,H=210,L=48,Rr=12,T=10,B=26,all=S.flatMap(s=>s.v).filter(v=>v!=null);
-  if(!all.length){el.innerHTML='<p class="empty">尚無資料</p>';return}
+const f=(x,d=2)=>x==null||!isFinite(x)?"—":x.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const GR=["擔保","無擔保·低風險","無擔保·中風險","無擔保·高風險","未分類"],COL=["var(--a)","var(--b)","var(--c3)","var(--c4)","var(--mu)"];
+let D={opt:{},fix:{},cb:{}},M={},st={from:"",to:"",g:"",t:"",code:null},fee=.15;
+const gr=c=>{const m=M[c];return!m?GR[4]:m[0]?GR[0]:m[1]<=3?GR[1]:m[1]<=5?GR[2]:GR[3]};
+const dates=()=>[...new Set([...Object.keys(D.opt),...Object.keys(D.fix)])].sort();
+const sum=(a,fn)=>a.reduce((s,r)=>s+fn(r),0),wa=(a,fn,w=r=>r.lots)=>{const W=sum(a,w);return W?sum(a,r=>fn(r)*w(r))/W:null};
+const by=(a,k)=>{const m=new Map();a.forEach(r=>{const x=k(r);if(!m.has(x))m.set(x,[]);m.get(x).push(r)});return m};
+function rows(kind){const out=[];for(const d of dates()){if(d<st.from||d>st.to)continue;for(const r of D[kind][d]||[]){const g=gr(r.c);if(st.g&&g!==st.g)continue;if(st.t&&String(r.t)!==st.t)continue;
+  const p=(D.cb[d]||{})[r.c],lots=r.amt/1e5,o={...r,d,g,lots,p};
+  if(kind==="opt")o.imp=p?(r.av-(p-100)-fee)/(100*r.t)*100:null;else{const w=r.hi>r.lo?(r.av-r.lo)/(r.hi-r.lo):1;o.lh=lots*w;o.ll=lots-o.lh}
+  out.push(o)}}return out}
+function chart(el,lab,S,fmt){S=S.filter(s=>s.v.some(v=>v!=null));const W=640,H=210,L=48,R=12,T=10,B=26,all=S.flatMap(s=>s.v).filter(v=>v!=null);
+  if(!all.length){el.innerHTML='<p class="empty">此區間沒有資料</p>';return}
   let mn=Math.min(...all),mx=Math.max(...all);if(mn===mx){mn-=1;mx+=1}const pd=(mx-mn)*.1;mn-=pd;mx+=pd;
-  const n=lab.length,x=i=>L+(n<2?(W-L-Rr)/2:i*(W-L-Rr)/(n-1)),y=v=>T+(mx-v)/(mx-mn)*(H-T-B);let g="";
-  for(let k=0;k<=4;k++){const v=mn+(mx-mn)*k/4;g+=`<line x1="${L}" x2="${W-Rr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--ln)"/><text x="${L-6}" y="${y(v)+4}" font-size="11" text-anchor="end" fill="var(--mu)">${fmt(v)}</text>`}
-  const st=Math.ceil(n/8);lab.forEach((l,i)=>{if(i%st===0)g+=`<text x="${x(i)}" y="${H-8}" font-size="11" text-anchor="middle" fill="var(--mu)">${l.slice(5)}</text>`});
+  const n=lab.length,x=i=>L+(n<2?(W-L-R)/2:i*(W-L-R)/(n-1)),y=v=>T+(mx-v)/(mx-mn)*(H-T-B);let g="";
+  for(let k=0;k<=4;k++){const v=mn+(mx-mn)*k/4;g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--ln)"/><text x="${L-6}" y="${y(v)+4}" font-size="11" text-anchor="end" fill="var(--mu)">${fmt(v)}</text>`}
+  const st2=Math.ceil(n/8);lab.forEach((l,i)=>{if(i%st2===0)g+=`<text x="${x(i)}" y="${H-8}" font-size="11" text-anchor="middle" fill="var(--mu)">${l.slice(5)}</text>`});
   S.forEach(s=>{let d="",pen=false;s.v.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1);pen=true});
-    g+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2"/>`;s.v.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${s.c}"><title>${lab[i]} ${s.n}：${fmt(v)}</title></circle>`})});
+    g+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2"/>`;s.v.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${x(i)}" cy="${y(v)}" r="${n>40?2:3.5}" fill="${s.c}"><title>${lab[i]} ${s.n}：${fmt(v)}</title></circle>`})});
   el.innerHTML=`<div class="lg">${S.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join("")}</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(S.map(s=>s.n).join("、"))}">${g}</svg>`}
+function hbar(el,it,fmt){if(!it.length){el.innerHTML='<p class="empty">此區間沒有資料</p>';return}const mx=Math.max(...it.map(x=>x[1]))||1;el.innerHTML=it.map(([l,v])=>`<div class="hb"><span>${esc(l)}</span><i style="width:${v/mx*100}%"></i><b class="n">${fmt(v)}</b></div>`).join("")}
 function render(){
-  const ds=dates(),app=$("#app"),s=$("#dt");
-  if(!ds.length){s.innerHTML="";app.innerHTML='<p class="empty">還沒有資料。請上傳日報表，或先按「載入範例」看看畫面。</p>';return}
-  if(!sel||!ds.includes(sel))sel=ds[ds.length-1];s.innerHTML=ds.slice().reverse().map(d=>`<option ${d===sel?"selected":""}>${d}</option>`).join("");
-  const fee=+$("#fee").value||0,O=db.opt[sel]||[],F=db.fix[sel]||[];
-  const oz=sum(O,"amt")/1e5,otx=sum(O,"tx"),fz=sum(F,"amt")/1e5,fw=sum(F,"amt")?F.reduce((a,r)=>a+r.av*r.amt,0)/sum(F,"amt"):null;
-  const imp=r=>{const p=px[sel+"|"+r.c]||(AUTO.cb[sel]||{})[r.c];return p?(r.av-(p-100)-fee)/(100*r.t)*100:null};
-  const oRows=O.slice().sort((a,b)=>b.amt-a.amt).map(r=>`<tr data-c="${esc(r.c)}" class="${r.c===code?"s":""}"><td>${esc(r.c)}</td><td>${esc(r.nm)}</td><td>${f(r.amt/1e5,0)}</td><td>${r.tx}</td><td>${f(r.amt/1e5/r.tx,1)}</td><td>${f(r.lo,3)}</td><td>${f(r.hi,3)}</td><td>${f(r.av,3)}</td><td>${r.t}</td><td>${f(r.av/r.t,2)}</td><td><input aria-label="${esc(r.nm)} CB 價" type="number" step="0.01" data-px="${esc(r.c)}" placeholder="${(AUTO.cb[sel]||{})[r.c]||""}" value="${px[sel+"|"+r.c]||""}"></td><td>${f(imp(r),2)}${imp(r)==null?"":"%"}</td></tr>`).join("");
-  const fRows=F.slice().sort((a,b)=>b.amt-a.amt).map(r=>{const h=r.hi>r.lo&&r.tx>=2?r.tx*(r.av-r.lo)/(r.hi-r.lo):r.hi>r.lo?null:r.tx;return `<tr data-c="${esc(r.c)}" class="${r.c===code?"s":""}"><td>${esc(r.c)}</td><td>${esc(r.nm)}</td><td>${f(r.amt/1e5,0)}</td><td>${r.tx}</td><td>${f(r.lo)}</td><td>${f(r.hi)}</td><td>${f(r.av,3)}</td><td>${r.t}</td><td>${h==null?"—":f(h,1)+" / "+f(r.tx-h,1)}</td></tr>`}).join("");
-  app.innerHTML=`<div class="k"><div><span class="mu">選擇權端拆解張數</span><b class="n">${f(oz,0)}</b></div><div><span class="mu">選擇權成交筆數</span><b class="n">${otx}</b></div><div><span class="mu">每筆平均張數（集中度）</span><b class="n">${otx?f(oz/otx,1):"—"}</b></div><div><span class="mu">固定端成交張數</span><b class="n">${f(fz,0)}</b></div><div><span class="mu">固定端加權平均利率</span><b class="n">${fw==null?"—":f(fw)+"%"}</b></div></div>
-  <div class="g"><div class="box"><h2>每日成交張數</h2><div id="c1"></div></div><div class="box"><h2>固定端利率（加權平均與當日最高、最低）</h2><div id="c2"></div></div><div class="box"><h2>選擇權平均權利金（每年，名目加權）</h2><div id="c3"></div></div><div class="box"><h2>個券走勢：${code?esc(code):"請點選下方個券"}</h2><div id="c4"><p class="empty">點選下方表格的一檔標的</p></div></div></div>
-  <div class="box" style="margin-top:12px"><h2>選擇權端 ${sel}</h2><p class="mu">權利金單位為每 100 元面額；在 CB 價欄輸入當日 CB 均價，才會算出隱含拆解利率。</p><div class="tw"><table><thead><tr><th>代號</th><th>名稱</th><th>張數</th><th>筆數</th><th>張/筆</th><th>權利金低</th><th>權利金高</th><th>權利金均</th><th>年期</th><th>均/年</th><th>CB 價</th><th>隱含利率</th></tr></thead><tbody id="ob">${oRows||'<tr><td colspan="12" class="empty">這一天沒有選擇權端資料</td></tr>'}</tbody></table></div></div>
-  <div class="box" style="margin-top:12px"><h2>固定端 ${sel}</h2><div class="tw"><table><thead><tr><th>代號</th><th>名稱</th><th>張數</th><th>筆數</th><th>利率低 %</th><th>利率高 %</th><th>利率均 %</th><th>年期</th><th>估計高端／低端筆數</th></tr></thead><tbody>${fRows||'<tr><td colspan="9" class="empty">這一天沒有固定端資料</td></tr>'}</tbody></table></div></div>`;
-  const C=["var(--a)","var(--b)"],tr=(db0,fn)=>ds.map(d=>db0[d]?fn(db0[d]):null),wavg=(a,fn)=>sum(a,"amt")?a.reduce((t,r)=>t+fn(r)*r.amt,0)/sum(a,"amt"):null;
-  chart($("#c1"),ds,[{n:"選擇權端",v:tr(db.opt,a=>sum(a,"amt")/1e5),c:C[0]},{n:"固定端",v:tr(db.fix,a=>sum(a,"amt")/1e5),c:C[1]}],v=>f(v,0));
-  chart($("#c2"),ds,[{n:"加權平均",v:tr(db.fix,a=>wavg(a,r=>r.av)),c:C[0]},{n:"最高",v:tr(db.fix,a=>Math.max(...a.map(r=>r.hi))),c:C[1]},{n:"最低",v:tr(db.fix,a=>Math.min(...a.map(r=>r.lo))),c:"var(--mu)"}],v=>f(v,2)+"%");
-  chart($("#c3"),ds,[{n:"權利金／年",v:tr(db.opt,a=>wavg(a,r=>r.av/r.t)),c:C[0]}],v=>f(v,2));
-  if(code)chart($("#c4"),ds,[{n:"選擇權權利金均/年",v:ds.map(d=>{const r=(db.opt[d]||[]).find(r=>r.c===code);return r?r.av/r.t:null}),c:C[0]},{n:"固定端利率均 %",v:ds.map(d=>{const r=(db.fix[d]||[]).find(r=>r.c===code);return r?r.av:null}),c:C[1]}],v=>f(v,2));
-  app.onclick=e=>{if(e.target.closest("input"))return;const t=e.target.closest("tr[data-c]");if(t){code=t.dataset.c;render()}};
-  app.onchange=e=>{const i=e.target.closest("[data-px]");if(i){px[sel+"|"+i.dataset.px]=+i.value||0;save();render()}}}
-$("#dt").onchange=e=>{sel=e.target.value;render()};$("#fee").onchange=render;
-$("#demo").onclick=()=>{db.opt["2026-12-09"]=DEMO.opt;db.fix["2026-12-09"]=DEMO.fix;save();sel=null;$("#msg").textContent="已載入 12/09 範例";render()};
-$("#clr").onclick=()=>{if($("#clr").dataset.o){db={opt:{},fix:{}};px={};save();code=null;$("#clr").textContent="清除資料";delete $("#clr").dataset.o;render()}else{$("#clr").dataset.o=1;$("#clr").textContent="再按一次確認清除"}};
-const dr=$("#drop");$("#fi").onchange=e=>load([...e.target.files]);
-["dragover","dragenter"].forEach(t=>dr.addEventListener(t,e=>{e.preventDefault();dr.classList.add("on")}));
-["dragleave","drop"].forEach(t=>dr.addEventListener(t,e=>{e.preventDefault();dr.classList.remove("on")}));
-dr.addEventListener("drop",e=>load([...e.dataTransfer.files]));dr.onkeydown=e=>{if(e.key==="Enter")$("#fi").click()};
-render();
-fetch("data/cbas.json",{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{for(const k of["opt","fix"])Object.assign(db[k],d[k]||{});AUTO.cb=d.cb||{};sel=null;render();const l=dates().pop();if(l)$("#msg").textContent="已自動載入，最新資料日："+l}).catch(()=>{});
+  const ds=dates();if(!ds.length){$("#app").innerHTML='<p class="empty">還沒有資料。</p>';return}
+  $("#fr").value=st.from;$("#to").value=st.to;
+  const O=rows("opt"),F=rows("fix"),DR=ds.filter(d=>d>=st.from&&d<=st.to),oi=r=>r.imp!=null;
+  const oL=sum(O,r=>r.lots),oT=sum(O,r=>r.tx),fL=sum(F,r=>r.lots),oc=[...by(O,r=>r.c)].map(([c,a])=>[c,sum(a,r=>r.lots)]).sort((a,b)=>b[1]-a[1]);
+  const top5=oL?sum(oc.slice(0,5),x=>x[1])/oL*100:null;
+  const ser=(A,fn)=>GR.map((g,i)=>({n:g,c:COL[i],v:DR.map(d=>{const a=A.filter(r=>r.d===d&&r.g===g&&fn(r)!=null);return a.length?wa(a,fn):null})}));
+  const gt=GR.map(g=>{const o=O.filter(r=>r.g===g),x=F.filter(r=>r.g===g);if(!o.length&&!x.length)return"";const ol=sum(o,r=>r.lots),ot=sum(o,r=>r.tx),xl=sum(x,r=>r.lots);
+    return`<tr><td>${g}</td><td></td><td>${f(ol,0)}</td><td>${ot}</td><td>${ot?f(ol/ot,1):"—"}</td><td>${f(wa(o,r=>r.av/r.t))}</td><td>${f(wa(o.filter(oi),r=>r.imp))}%</td><td>${f(xl,0)}</td><td>${f(wa(x,r=>r.av))}%</td><td>${xl?f(sum(x,r=>r.lh)/xl*100,0)+"%":"—"}</td></tr>`}).join("");
+  const ot=[...by(O,r=>r.c)].map(([c,a])=>({c,nm:a[0].nm,g:a[0].g,l:sum(a,r=>r.lots),tx:sum(a,r=>r.tx),pr:wa(a,r=>r.av/r.t),im:wa(a.filter(oi),r=>r.imp),n:new Set(a.map(r=>r.d)).size})).sort((a,b)=>b.l-a.l);
+  const ft=[...by(F,r=>r.c)].map(([c,a])=>({c,nm:a[0].nm,g:a[0].g,l:sum(a,r=>r.lots),tx:sum(a,r=>r.tx),lo:Math.min(...a.map(r=>r.lo)),hi:Math.max(...a.map(r=>r.hi)),av:wa(a,r=>r.av),lh:sum(a,r=>r.lh),ll:sum(a,r=>r.ll)})).sort((a,b)=>b.l-a.l);
+  const tr=c=>c===st.code?' class="s"':"";
+  $("#app").innerHTML=`<div class="k"><div><span class="mu">選擇權拆解張數</span><b class="n">${f(oL,0)}</b></div><div><span class="mu">成交筆數</span><b class="n">${oT}</b></div><div><span class="mu">每筆平均張數</span><b class="n">${oT?f(oL/oT,1):"—"}</b></div><div><span class="mu">前五大標的占比</span><b class="n">${top5==null?"—":f(top5,0)+"%"}</b></div><div><span class="mu">加權隱含拆解利率</span><b class="n">${f(wa(O.filter(oi),r=>r.imp))}%</b></div><div><span class="mu">固定端張數</span><b class="n">${f(fL,0)}</b></div><div><span class="mu">固定端加權利率</span><b class="n">${f(wa(F,r=>r.av))}%</b></div><div><span class="mu">固定端高端張數占比</span><b class="n">${fL?f(sum(F,r=>r.lh)/fL*100,0)+"%":"—"}</b></div></div>
+  <div class="box" style="margin-bottom:12px"><h2>分群比較</h2><div class="tw"><table><thead><tr><th>分群</th><th></th><th>選擇權張數</th><th>筆數</th><th>張/筆</th><th>權利金均/年</th><th>隱含利率</th><th>固定端張數</th><th>固定端利率</th><th>高端占比</th></tr></thead><tbody>${gt||'<tr><td colspan="10" class="empty">此區間沒有資料</td></tr>'}</tbody></table></div></div>
+  <div class="g"><div class="box"><h2>隱含拆解利率走勢（依分群）</h2><div id="c1"></div></div><div class="box"><h2>固定端利率走勢（依分群）</h2><div id="c2"></div></div>
+  <div class="box"><h2>每日成交張數</h2><div id="c3"></div></div><div class="box"><h2>個券走勢：${st.code?esc(st.code):"點選下方標的"}</h2><div id="c4"><p class="empty">點選下方表格的一檔標的</p></div></div>
+  <div class="box"><h2>選擇權張數前十大標的</h2><div id="h1"></div></div><div class="box"><h2>固定端張數前十大標的</h2><div id="h2"></div></div>
+  <div class="box"><h2>年期結構：選擇權張數</h2><div id="h3"></div></div><div class="box"><h2>年期結構：固定端張數</h2><div id="h4"></div></div></div>
+  <div class="box" style="margin-bottom:12px"><h2>選擇權端：各標的（區間合計）</h2><div class="tw"><table><thead><tr><th>代號</th><th>名稱</th><th>分群</th><th>張數</th><th>筆數</th><th>張/筆</th><th>權利金均/年</th><th>隱含利率</th><th>天數</th></tr></thead><tbody>${ot.map(r=>`<tr data-c="${esc(r.c)}"${tr(r.c)}><td>${esc(r.c)}</td><td>${esc(r.nm)}</td><td>${r.g}</td><td>${f(r.l,0)}</td><td>${r.tx}</td><td>${f(r.l/r.tx,1)}</td><td>${f(r.pr)}</td><td>${f(r.im)}${r.im==null?"":"%"}</td><td>${r.n}</td></tr>`).join("")||'<tr><td colspan="9" class="empty">沒有資料</td></tr>'}</tbody></table></div></div>
+  <div class="box"><h2>固定端：各標的（區間合計）</h2><div class="tw"><table><thead><tr><th>代號</th><th>名稱</th><th>分群</th><th>張數</th><th>筆數</th><th>利率區間 %</th><th>加權利率 %</th><th>高端張數</th><th>低端張數</th></tr></thead><tbody>${ft.map(r=>`<tr data-c="${esc(r.c)}"${tr(r.c)}><td>${esc(r.c)}</td><td>${esc(r.nm)}</td><td>${r.g}</td><td>${f(r.l,0)}</td><td>${r.tx}</td><td>${f(r.lo)}–${f(r.hi)}</td><td>${f(r.av)}</td><td>${f(r.lh,0)}</td><td>${f(r.ll,0)}</td></tr>`).join("")||'<tr><td colspan="9" class="empty">沒有資料</td></tr>'}</tbody></table></div></div>`;
+  const p2=v=>f(v,2)+"%";
+  chart($("#c1"),DR,ser(O,r=>r.imp),p2);chart($("#c2"),DR,ser(F,r=>r.av),p2);
+  chart($("#c3"),DR,[{n:"選擇權端",c:COL[0],v:DR.map(d=>{const a=O.filter(r=>r.d===d);return a.length?sum(a,r=>r.lots):null})},{n:"固定端",c:COL[1],v:DR.map(d=>{const a=F.filter(r=>r.d===d);return a.length?sum(a,r=>r.lots):null})}],v=>f(v,0));
+  if(st.code){const pick=(A,fn)=>DR.map(d=>{const a=A.filter(r=>r.d===d&&r.c===st.code&&fn(r)!=null);return a.length?wa(a,fn):null});
+    chart($("#c4"),DR,[{n:"選擇權隱含利率",c:COL[0],v:pick(O,r=>r.imp)},{n:"固定端利率",c:COL[1],v:pick(F,r=>r.av)}],p2)}
+  hbar($("#h1"),oc.slice(0,10).map(([c,v])=>[(O.find(r=>r.c===c)||{}).nm+" "+c,v]),v=>f(v,0));
+  hbar($("#h2"),ft.slice(0,10).map(r=>[r.nm+" "+r.c,r.l]),v=>f(v,0));
+  const term=A=>[...by(A,r=>r.t)].sort((a,b)=>a[0]-b[0]).map(([t,a])=>[t+" 年",sum(a,r=>r.lots)]);
+  hbar($("#h3"),term(O),v=>f(v,0));hbar($("#h4"),term(F),v=>f(v,0))}
+function preset(n){const ds=dates();st.to=ds[ds.length-1];st.from=n?ds[Math.max(0,ds.length-n)]:ds[0];document.querySelectorAll("#pre button").forEach(b=>b.classList.toggle("on",+b.dataset.n===n));render()}
+$("#pre").onclick=e=>{const b=e.target.closest("button");if(b)preset(+b.dataset.n)};
+$("#fr").onchange=e=>{st.from=e.target.value;document.querySelectorAll("#pre button").forEach(b=>b.classList.remove("on"));render()};
+$("#to").onchange=e=>{st.to=e.target.value;document.querySelectorAll("#pre button").forEach(b=>b.classList.remove("on"));render()};
+$("#sg").onchange=e=>{st.g=e.target.value;render()};$("#stt").onchange=e=>{st.t=e.target.value;render()};$("#fee").onchange=e=>{fee=+e.target.value||0;render()};
+$("#app").onclick=e=>{const t=e.target.closest("tr[data-c]");if(t){st.code=t.dataset.c;render()}};
+$("#sg").innerHTML='<option value="">全部</option>'+GR.map(g=>`<option>${g}</option>`).join("");
+const J=u=>fetch(u,{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject());
+Promise.all([J("data/cbas.json"),J("data/meta.json").catch(()=>({}))]).then(([d,m])=>{D={opt:d.opt||{},fix:d.fix||{},cb:d.cb||{}};M=m;const l=dates().pop();$("#msg").textContent=l?"最新資料日："+l:"";preset(22)}).catch(()=>{$("#app").innerHTML='<p class="empty">無法載入資料，請稍後重新整理。</p>'});
 </script></body></html>
