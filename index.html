@@ -29,7 +29,7 @@ svg{width:100%;height:auto;display:block}.lg span{margin-right:12px;font-size:12
 <div id="app"></div>
 <p class="mu">分群：有銀行擔保者自成一組（擔保資料為 12/10 快照，新發行的可轉債會被視為無擔保）；無擔保者依 TCRI 等級，每個等級各自一組。TCRI 取自 data/tcri.json（沒有此檔時，可用「載入本機 TCRI 檔」在自己的瀏覽器載入）；以發行公司股票代號（可轉債代號前四碼）對應，並以目前的 TCRI 套用到所有歷史日期。</p>
 <p class="mu">隱含拆解利率 =（平均權利金 −（CB 均價 − 100）− 手續費）÷（100 × 年期），CB 均價取當日櫃買中心行情。固定端的高低端張數，假設平均利率為名目加權、成交只落在最高與最低兩個利率，屬估計值。</p>
-<p class="mu">籌碼集中分數（0–100）：衡量選擇權端拆解是否集中在少數大戶。四個構面各以全市場近 60 個交易日的百分位或比例換算：單筆規模（張數÷筆數，30%）、占流通餘額比（30%）、占當日 CB 成交張數比（25%，超過 100% 即滿分）、持續性（近 5 日單筆規模排名前 20% 的天數比例，15%）。成交筆數 1–2 筆時，單筆規模往 50 分收斂。可拆解第 1 天（發行滿第 5 個營業日）乘以 1.5，之後逐日遞減，約 30 天後幾乎無影響。流通餘額採目前數字，歷史日期會略為低估占比；缺少的構面會從加權中扣除並重新分配。這是描述性指標，不是預測訊號。</p>
+<p class="mu">籌碼集中分數（0–100）：衡量選擇權端拆解是否集中在少數大戶，是「相對近 60 個交易日全市場拆解」的位置，80 分代表比近 60 日 80% 的拆解都更集中。先算四個構面的百分位：單筆規模（張數÷筆數，30%）、占流通餘額比（30%）、占當日 CB 成交張數比（25%）、持續性（近 5 日單筆規模排名前 20% 的天數比例，15%）；成交筆數 1–2 筆時，單筆規模往 50 分收斂。加權後乘上新券係數（可拆解第 1 天為 1.5，約 30 天後降到 1），再換算成近 60 日的百分位排名，所以分數不會擠在頂端。流通餘額採目前數字，歷史日期會略為低估占比；缺少的構面會從加權中扣除。80 以上為高度集中，50 到 80 為中度，50 以下為分散。這是描述性指標，不是預測訊號。</p>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
@@ -44,13 +44,14 @@ const by=(a,k)=>{const m=new Map();a.forEach(r=>{const x=k(r);if(!m.has(x))m.set
 const iso8=s=>s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8);
 function bd(a,b){let n=0;const d=new Date(a+"T00:00:00Z"),e=new Date(b+"T00:00:00Z");while(d<e){d.setUTCDate(d.getUTCDate()+1);const w=d.getUTCDay();if(w&&w<6)n++}return n}
 function pr(A,x){let lo=0,hi=A.length;while(lo<hi){const m=(lo+hi)>>1;if(A[m]<x)lo=m+1;else hi=m}const a=lo;hi=A.length;while(lo<hi){const m=(lo+hi)>>1;if(A[m]<=x)lo=m+1;else hi=m}return A.length?(a+(lo-a)/2)/A.length*100:50}
-function calc(){SC={};const ds=Object.keys(D.opt).sort(),lt=r=>r.amt/1e5,ob=r=>{const i=INFO[r.c];return i&&i[2]>0?lt(r)/(i[2]/1e5):null};
-  ds.forEach((d,i)=>{const pool=[];for(let j=Math.max(0,i-59);j<=i;j++)pool.push(...D.opt[ds[j]]);
-    const As=pool.map(r=>lt(r)/Math.max(1,r.tx)).sort((a,b)=>a-b),Bs=pool.map(ob).filter(x=>x!=null).sort((a,b)=>a-b);
-    for(const r of D.opt[d]){const tx=Math.max(1,r.tx),lots=lt(r),ra=pr(As,lots/tx),b=ob(r),cv=(D.cbv[d]||{})[r.c],i0=INFO[r.c],k0=i0&&i0[0]?Math.max(0,bd(iso8(i0[0]),d)-5):null;
-      SC[d+"|"+r.c]={pa:50+(ra-50)*Math.min(1,tx/3),pb:b==null?null:pr(Bs,b),c:cv==null?null:cv>0?Math.min(100,lots/cv*100):100,pd:0,k0,m:k0==null?1:1+.5*Math.exp(-k0/10),hi:ra>=80}}});
+function calc(){SC={};const ds=Object.keys(D.opt).sort(),lt=r=>r.amt/1e5,ob=r=>{const i=INFO[r.c];return i&&i[2]>0?lt(r)/(i[2]/1e5):null},cr=(d,r)=>{const cv=(D.cbv[d]||{})[r.c];return cv==null?null:cv>0?lt(r)/cv:1e9};
+  const win=(i,fn)=>{const o=[];for(let j=Math.max(0,i-59);j<=i;j++)for(const r of D.opt[ds[j]]){const v=fn(ds[j],r);if(v!=null)o.push(v)}return o.sort((a,b)=>a-b)};
+  ds.forEach((d,i)=>{const As=win(i,(d,r)=>lt(r)/Math.max(1,r.tx)),Bs=win(i,(d,r)=>ob(r)),Cs=win(i,cr);
+    for(const r of D.opt[d]){const tx=Math.max(1,r.tx),ra=pr(As,lt(r)/tx),b=ob(r),c=cr(d,r),i0=INFO[r.c],k0=i0&&i0[0]?Math.max(0,bd(iso8(i0[0]),d)-5):null;
+      SC[d+"|"+r.c]={pa:50+(ra-50)*Math.min(1,tx/3),pb:b==null?null:pr(Bs,b),c:c==null?null:pr(Cs,c),pd:0,k0,m:k0==null?1:1+.5*Math.exp(-k0/10),hi:ra>=80}}});
   ds.forEach((d,i)=>{for(const r of D.opt[d]){const s=SC[d+"|"+r.c],n=Math.min(5,i+1);let h=0;for(let j=i-n+1;j<=i;j++){const q=SC[ds[j]+"|"+r.c];if(q&&q.hi)h++}s.pd=h/n*100;
-    const W=[[s.pa,.3],[s.pb,.3],[s.c,.25],[s.pd,.15]].filter(x=>x[0]!=null),sw=W.reduce((t,x)=>t+x[1],0);s.s=Math.min(100,W.reduce((t,x)=>t+x[0]*x[1],0)/sw*s.m)}})}
+    const W=[[s.pa,.3],[s.pb,.3],[s.c,.25],[s.pd,.15]].filter(x=>x[0]!=null),sw=W.reduce((t,x)=>t+x[1],0);s.raw=W.reduce((t,x)=>t+x[0]*x[1],0)/sw*s.m}});
+  ds.forEach((d,i)=>{const o=[];for(let j=Math.max(0,i-59);j<=i;j++)for(const r of D.opt[ds[j]])o.push(SC[ds[j]+"|"+r.c].raw);o.sort((a,b)=>a-b);for(const r of D.opt[d]){const s=SC[d+"|"+r.c];s.s=pr(o,s.raw)}})}
 function rows(kind){const out=[];for(const d of dates()){if(d<st.from||d>st.to)continue;for(const r of D[kind][d]||[]){const g=gr(r.c);if(st.g&&g!==st.g)continue;if(st.t&&String(r.t)!==st.t)continue;
   const p=(D.cb[d]||{})[r.c],lots=r.amt/1e5,o={...r,d,g,lots,p,sc:SC[d+"|"+r.c]};
   if(kind==="opt")o.imp=p?(r.av-(p-100)-fee)/(100*r.t)*100:null;else{const w=r.hi>r.lo?(r.av-r.lo)/(r.hi-r.lo):1;o.lh=lots*w;o.ll=lots-o.lh}
@@ -70,14 +71,14 @@ function render(){
   $("#fr").value=st.from;$("#to").value=st.to;
   const O=rows("opt"),F=rows("fix"),DR=ds.filter(d=>d>=st.from&&d<=st.to),oi=r=>r.imp!=null;
   const oL=sum(O,r=>r.lots),oT=sum(O,r=>r.tx),fL=sum(F,r=>r.lots),oc=[...by(O,r=>r.c)].map(([c,a])=>[c,sum(a,r=>r.lots)]).sort((a,b)=>b[1]-a[1]);
-  const lastSc=[...by(O.filter(r=>r.sc),r=>r.c)].map(([c,a])=>a.sort((x,y)=>x.d<y.d?-1:1).pop()),hi=lastSc.filter(r=>r.sc.s>=70).length,top5=oL?sum(oc.slice(0,5),x=>x[1])/oL*100:null;
+  const lastSc=[...by(O.filter(r=>r.sc),r=>r.c)].map(([c,a])=>a.sort((x,y)=>x.d<y.d?-1:1).pop()),hi=lastSc.filter(r=>r.sc.s>=80).length,top5=oL?sum(oc.slice(0,5),x=>x[1])/oL*100:null;
   const ser=(A,fn)=>GR.map((g,i)=>({n:g,c:COL[i],v:DR.map(d=>{const a=A.filter(r=>r.d===d&&r.g===g&&fn(r)!=null);return a.length?wa(a,fn):null})}));
   const gt=GR.map(g=>{const o=O.filter(r=>r.g===g),x=F.filter(r=>r.g===g);if(!o.length&&!x.length)return"";const ol=sum(o,r=>r.lots),ot=sum(o,r=>r.tx),xl=sum(x,r=>r.lots);
     return`<tr><td>${g}</td><td></td><td>${f(ol,0)}</td><td>${ot}</td><td>${ot?f(ol/ot,1):"—"}</td><td>${f(wa(o,r=>r.av/r.t))}</td><td>${f(wa(o.filter(oi),r=>r.imp))}%</td><td>${f(wa(o.filter(r=>r.sc),r=>r.sc.s),0)}</td><td>${f(xl,0)}</td><td>${f(wa(x,r=>r.av))}%</td><td>${xl?f(sum(x,r=>r.lh)/xl*100,0)+"%":"—"}</td></tr>`}).join("");
   const ot=[...by(O,r=>r.c)].map(([c,a])=>({c,nm:a[0].nm,g:a[0].g,l:sum(a,r=>r.lots),tx:sum(a,r=>r.tx),pr:wa(a,r=>r.av/r.t),im:wa(a.filter(oi),r=>r.imp),n:new Set(a.map(r=>r.d)).size,sc:wa(a.filter(r=>r.sc),r=>r.sc.s),last:(z=>z.length?z[z.length-1].sc.s:null)(a.filter(r=>r.sc).sort((x,y)=>x.d<y.d?-1:1))})).sort((a,b)=>b.l-a.l);
   const ft=[...by(F,r=>r.c)].map(([c,a])=>({c,nm:a[0].nm,g:a[0].g,l:sum(a,r=>r.lots),tx:sum(a,r=>r.tx),lo:Math.min(...a.map(r=>r.lo)),hi:Math.max(...a.map(r=>r.hi)),av:wa(a,r=>r.av),lh:sum(a,r=>r.lh),ll:sum(a,r=>r.ll)})).sort((a,b)=>b.l-a.l);
   const tr=c=>c===st.code?' class="s"':"";
-  $("#app").innerHTML=`<div class="k"><div><span class="mu">選擇權拆解張數</span><b class="n">${f(oL,0)}</b></div><div><span class="mu">成交筆數</span><b class="n">${oT}</b></div><div><span class="mu">每筆平均張數</span><b class="n">${oT?f(oL/oT,1):"—"}</b></div><div><span class="mu">前五大標的占比</span><b class="n">${top5==null?"—":f(top5,0)+"%"}</b></div><div><span class="mu">高度集中標的（≥70 分）</span><b class="n">${lastSc.length?hi+" / "+lastSc.length:"—"}</b></div><div><span class="mu">加權隱含拆解利率</span><b class="n">${f(wa(O.filter(oi),r=>r.imp))}%</b></div><div><span class="mu">固定端張數</span><b class="n">${f(fL,0)}</b></div><div><span class="mu">固定端加權利率</span><b class="n">${f(wa(F,r=>r.av))}%</b></div><div><span class="mu">固定端高端張數占比</span><b class="n">${fL?f(sum(F,r=>r.lh)/fL*100,0)+"%":"—"}</b></div></div>
+  $("#app").innerHTML=`<div class="k"><div><span class="mu">選擇權拆解張數</span><b class="n">${f(oL,0)}</b></div><div><span class="mu">成交筆數</span><b class="n">${oT}</b></div><div><span class="mu">每筆平均張數</span><b class="n">${oT?f(oL/oT,1):"—"}</b></div><div><span class="mu">前五大標的占比</span><b class="n">${top5==null?"—":f(top5,0)+"%"}</b></div><div><span class="mu">高度集中標的（≥80 分）</span><b class="n">${lastSc.length?hi+" / "+lastSc.length:"—"}</b></div><div><span class="mu">加權隱含拆解利率</span><b class="n">${f(wa(O.filter(oi),r=>r.imp))}%</b></div><div><span class="mu">固定端張數</span><b class="n">${f(fL,0)}</b></div><div><span class="mu">固定端加權利率</span><b class="n">${f(wa(F,r=>r.av))}%</b></div><div><span class="mu">固定端高端張數占比</span><b class="n">${fL?f(sum(F,r=>r.lh)/fL*100,0)+"%":"—"}</b></div></div>
   <div class="box" style="margin-bottom:12px"><h2>分群比較</h2><div class="tw"><table><thead><tr><th>分群</th><th></th><th>選擇權張數</th><th>筆數</th><th>張/筆</th><th>權利金均/年</th><th>隱含利率</th><th>籌碼分數</th><th>固定端張數</th><th>固定端利率</th><th>高端占比</th></tr></thead><tbody>${gt||'<tr><td colspan="10" class="empty">此區間沒有資料</td></tr>'}</tbody></table></div></div>
   <div class="g"><div class="box"><h2>隱含拆解利率走勢（依分群）</h2><div id="c1"></div></div><div class="box"><h2>固定端利率走勢（依分群）</h2><div id="c2"></div></div>
   <div class="box"><h2>每日成交張數</h2><div id="c3"></div></div><div class="box"><h2>個券走勢：${st.code?esc(st.code):"點選下方標的"}</h2><div id="c4"><p class="empty">點選下方表格的一檔標的</p></div></div>
@@ -90,7 +91,7 @@ function render(){
   chart($("#c3"),DR,[{n:"選擇權端",c:COL[0],v:DR.map(d=>{const a=O.filter(r=>r.d===d);return a.length?sum(a,r=>r.lots):null})},{n:"固定端",c:COL[1],v:DR.map(d=>{const a=F.filter(r=>r.d===d);return a.length?sum(a,r=>r.lots):null})}],v=>f(v,0));
   if(st.code){const pick=(A,fn)=>DR.map(d=>{const a=A.filter(r=>r.d===d&&r.c===st.code&&fn(r)!=null);return a.length?wa(a,fn):null});
     chart($("#c4"),DR,[{n:"選擇權隱含利率",c:COL[0],v:pick(O,r=>r.imp)},{n:"固定端利率",c:COL[1],v:pick(F,r=>r.av)}],p2)}
-  const zq=O.filter(r=>r.c===st.code&&r.sc).sort((x,y)=>x.d<y.d?-1:1).pop();if(zq){const q=zq.sc;$("#c4").insertAdjacentHTML("beforeend",`<p class="mu">${zq.d} 籌碼分數 ${f(q.s,0)}（${q.s>=70?"高度集中":q.s>=40?"中度集中":"分散"}）：單筆規模 ${f(q.pa,0)}、占流通量 ${f(q.pb,0)}、占成交量 ${f(q.c,0)}、持續性 ${f(q.pd,0)}${q.k0==null?"":`；可拆解第 ${q.k0+1} 天，新券係數 ${f(q.m,2)}`}</p>`)}
+  const zq=O.filter(r=>r.c===st.code&&r.sc).sort((x,y)=>x.d<y.d?-1:1).pop();if(zq){const q=zq.sc;$("#c4").insertAdjacentHTML("beforeend",`<p class="mu">${zq.d} 籌碼分數 ${f(q.s,0)}（${q.s>=80?"高度集中":q.s>=50?"中度集中":"分散"}）：單筆規模 ${f(q.pa,0)}、占流通量 ${f(q.pb,0)}、占成交量 ${f(q.c,0)}、持續性 ${f(q.pd,0)}${q.k0==null?"":`；可拆解第 ${q.k0+1} 天，新券係數 ${f(q.m,2)}`}</p>`)}
   hbar($("#h5"),ot.filter(r=>r.sc!=null).sort((a,b)=>b.sc-a.sc).slice(0,10).map(r=>[r.nm+" "+r.c,r.sc]),v=>f(v,0));
   hbar($("#h1"),oc.slice(0,10).map(([c,v])=>[(O.find(r=>r.c===c)||{}).nm+" "+c,v]),v=>f(v,0));
   hbar($("#h2"),ft.slice(0,10).map(r=>[r.nm+" "+r.c,r.l]),v=>f(v,0));
