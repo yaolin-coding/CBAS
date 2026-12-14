@@ -25,22 +25,34 @@ svg{width:100%;height:auto;display:block}.lg span{margin-right:12px;font-size:12
 <p class="mu">資料：櫃買中心資產交換日報表（選擇權端、固定收益端），每個工作日自動更新。1 張 = 面額 10 萬元。</p>
 <div class="bar" id="pre"><button data-n="5">近一週</button><button data-n="22">近一月</button><button data-n="66">近一季</button><button data-n="0">全部</button>
 <label>從 <input type="date" id="fr"></label><label>到 <input type="date" id="to"></label></div>
-<div class="bar"><label>分群 <select id="sg"></select></label><label>年期 <select id="stt"><option value="">全部</option><option>1</option><option>2</option><option>3</option></select></label><label>手續費 <input id="fee" type="number" step="0.01" value="0.15" style="width:70px"></label><span class="mu" id="msg" role="status"></span></div>
+<div class="bar"><label>分群 <select id="sg"></select></label><label>年期 <select id="stt"><option value="">全部</option><option>1</option><option>2</option><option>3</option></select></label><label>手續費 <input id="fee" type="number" step="0.01" value="0.15" style="width:70px"></label><button id="tb">載入本機 TCRI 檔</button><input type="file" id="tf" accept=".xlsx,.xls,.csv,.txt" hidden><span class="mu" id="msg" role="status"></span></div>
 <div id="app"></div>
-<p class="mu">分群：有銀行擔保者自成一組；無擔保者依內部信用評等分為低風險（1–3 級）、中風險（4–5 級）、高風險（6 級以上）。TCRI 為 TEJ 付費資料，沒有免費來源，所以改用內部評等，評等快照取自信用分析頁，新發行的可轉債會歸入「未分類」。</p>
+<p class="mu">分群：有銀行擔保者自成一組（擔保資料為 12/10 快照，新發行的可轉債會被視為無擔保）；無擔保者依 TCRI 等級，每個等級各自一組。TCRI 取自 data/tcri.json（沒有此檔時，可用「載入本機 TCRI 檔」在自己的瀏覽器載入）；以發行公司股票代號（可轉債代號前四碼）對應，並以目前的 TCRI 套用到所有歷史日期。</p>
 <p class="mu">隱含拆解利率 =（平均權利金 −（CB 均價 − 100）− 手續費）÷（100 × 年期），CB 均價取當日櫃買中心行情。固定端的高低端張數，假設平均利率為名目加權、成交只落在最高與最低兩個利率，屬估計值。</p>
+<p class="mu">籌碼集中分數（0–100）：衡量選擇權端拆解是否集中在少數大戶。四個構面各以全市場近 60 個交易日的百分位或比例換算：單筆規模（張數÷筆數，30%）、占流通餘額比（30%）、占當日 CB 成交張數比（25%，超過 100% 即滿分）、持續性（近 5 日單筆規模排名前 20% 的天數比例，15%）。成交筆數 1–2 筆時，單筆規模往 50 分收斂。可拆解第 1 天（發行滿第 5 個營業日）乘以 1.5，之後逐日遞減，約 30 天後幾乎無影響。流通餘額採目前數字，歷史日期會略為低估占比；缺少的構面會從加權中扣除並重新分配。這是描述性指標，不是預測訊號。</p>
 </div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const f=(x,d=2)=>x==null||!isFinite(x)?"—":x.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
-const GR=["擔保","無擔保·低風險","無擔保·中風險","無擔保·高風險","未分類"],COL=["var(--a)","var(--b)","var(--c3)","var(--c4)","var(--mu)"];
-let D={opt:{},fix:{},cb:{}},M={},st={from:"",to:"",g:"",t:"",code:null},fee=.15;
-const gr=c=>{const m=M[c];return!m?GR[4]:m[0]?GR[0]:m[1]<=3?GR[1]:m[1]<=5?GR[2]:GR[3]};
+const GR=["擔保",...[1,2,3,4,5,6,7,8,9].map(n=>"TCRI "+n),"TCRI 未評"],COL=["#0e9f84","#e07b39","#7a5cc2","#c8a41a","#3b82c4","#d1495b","#5aa84f","#8c6d62","#e377c2","#17becf","#7f7f7f"];
+let D={opt:{},fix:{},cb:{},cbv:{}},INFO={},SC={},M={},T={},st={from:"",to:"",g:"",t:"",code:null},fee=.15;
+const gr=c=>{const m=M[c];if(m&&m[0])return GR[0];const t=T[String(c).slice(0,4)];return t?"TCRI "+t:"TCRI 未評"};
 const dates=()=>[...new Set([...Object.keys(D.opt),...Object.keys(D.fix)])].sort();
 const sum=(a,fn)=>a.reduce((s,r)=>s+fn(r),0),wa=(a,fn,w=r=>r.lots)=>{const W=sum(a,w);return W?sum(a,r=>fn(r)*w(r))/W:null};
 const by=(a,k)=>{const m=new Map();a.forEach(r=>{const x=k(r);if(!m.has(x))m.set(x,[]);m.get(x).push(r)});return m};
+const iso8=s=>s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8);
+function bd(a,b){let n=0;const d=new Date(a+"T00:00:00Z"),e=new Date(b+"T00:00:00Z");while(d<e){d.setUTCDate(d.getUTCDate()+1);const w=d.getUTCDay();if(w&&w<6)n++}return n}
+function pr(A,x){let lo=0,hi=A.length;while(lo<hi){const m=(lo+hi)>>1;if(A[m]<x)lo=m+1;else hi=m}const a=lo;hi=A.length;while(lo<hi){const m=(lo+hi)>>1;if(A[m]<=x)lo=m+1;else hi=m}return A.length?(a+(lo-a)/2)/A.length*100:50}
+function calc(){SC={};const ds=Object.keys(D.opt).sort(),lt=r=>r.amt/1e5,ob=r=>{const i=INFO[r.c];return i&&i[2]>0?lt(r)/(i[2]/1e5):null};
+  ds.forEach((d,i)=>{const pool=[];for(let j=Math.max(0,i-59);j<=i;j++)pool.push(...D.opt[ds[j]]);
+    const As=pool.map(r=>lt(r)/Math.max(1,r.tx)).sort((a,b)=>a-b),Bs=pool.map(ob).filter(x=>x!=null).sort((a,b)=>a-b);
+    for(const r of D.opt[d]){const tx=Math.max(1,r.tx),lots=lt(r),ra=pr(As,lots/tx),b=ob(r),cv=(D.cbv[d]||{})[r.c],i0=INFO[r.c],k0=i0&&i0[0]?Math.max(0,bd(iso8(i0[0]),d)-5):null;
+      SC[d+"|"+r.c]={pa:50+(ra-50)*Math.min(1,tx/3),pb:b==null?null:pr(Bs,b),c:cv==null?null:cv>0?Math.min(100,lots/cv*100):100,pd:0,k0,m:k0==null?1:1+.5*Math.exp(-k0/10),hi:ra>=80}}});
+  ds.forEach((d,i)=>{for(const r of D.opt[d]){const s=SC[d+"|"+r.c],n=Math.min(5,i+1);let h=0;for(let j=i-n+1;j<=i;j++){const q=SC[ds[j]+"|"+r.c];if(q&&q.hi)h++}s.pd=h/n*100;
+    const W=[[s.pa,.3],[s.pb,.3],[s.c,.25],[s.pd,.15]].filter(x=>x[0]!=null),sw=W.reduce((t,x)=>t+x[1],0);s.s=Math.min(100,W.reduce((t,x)=>t+x[0]*x[1],0)/sw*s.m)}})}
 function rows(kind){const out=[];for(const d of dates()){if(d<st.from||d>st.to)continue;for(const r of D[kind][d]||[]){const g=gr(r.c);if(st.g&&g!==st.g)continue;if(st.t&&String(r.t)!==st.t)continue;
-  const p=(D.cb[d]||{})[r.c],lots=r.amt/1e5,o={...r,d,g,lots,p};
+  const p=(D.cb[d]||{})[r.c],lots=r.amt/1e5,o={...r,d,g,lots,p,sc:SC[d+"|"+r.c]};
   if(kind==="opt")o.imp=p?(r.av-(p-100)-fee)/(100*r.t)*100:null;else{const w=r.hi>r.lo?(r.av-r.lo)/(r.hi-r.lo):1;o.lh=lots*w;o.ll=lots-o.lh}
   out.push(o)}}return out}
 function chart(el,lab,S,fmt){S=S.filter(s=>s.v.some(v=>v!=null));const W=640,H=210,L=48,R=12,T=10,B=26,all=S.flatMap(s=>s.v).filter(v=>v!=null);
@@ -58,26 +70,28 @@ function render(){
   $("#fr").value=st.from;$("#to").value=st.to;
   const O=rows("opt"),F=rows("fix"),DR=ds.filter(d=>d>=st.from&&d<=st.to),oi=r=>r.imp!=null;
   const oL=sum(O,r=>r.lots),oT=sum(O,r=>r.tx),fL=sum(F,r=>r.lots),oc=[...by(O,r=>r.c)].map(([c,a])=>[c,sum(a,r=>r.lots)]).sort((a,b)=>b[1]-a[1]);
-  const top5=oL?sum(oc.slice(0,5),x=>x[1])/oL*100:null;
+  const lastSc=[...by(O.filter(r=>r.sc),r=>r.c)].map(([c,a])=>a.sort((x,y)=>x.d<y.d?-1:1).pop()),hi=lastSc.filter(r=>r.sc.s>=70).length,top5=oL?sum(oc.slice(0,5),x=>x[1])/oL*100:null;
   const ser=(A,fn)=>GR.map((g,i)=>({n:g,c:COL[i],v:DR.map(d=>{const a=A.filter(r=>r.d===d&&r.g===g&&fn(r)!=null);return a.length?wa(a,fn):null})}));
   const gt=GR.map(g=>{const o=O.filter(r=>r.g===g),x=F.filter(r=>r.g===g);if(!o.length&&!x.length)return"";const ol=sum(o,r=>r.lots),ot=sum(o,r=>r.tx),xl=sum(x,r=>r.lots);
-    return`<tr><td>${g}</td><td></td><td>${f(ol,0)}</td><td>${ot}</td><td>${ot?f(ol/ot,1):"—"}</td><td>${f(wa(o,r=>r.av/r.t))}</td><td>${f(wa(o.filter(oi),r=>r.imp))}%</td><td>${f(xl,0)}</td><td>${f(wa(x,r=>r.av))}%</td><td>${xl?f(sum(x,r=>r.lh)/xl*100,0)+"%":"—"}</td></tr>`}).join("");
-  const ot=[...by(O,r=>r.c)].map(([c,a])=>({c,nm:a[0].nm,g:a[0].g,l:sum(a,r=>r.lots),tx:sum(a,r=>r.tx),pr:wa(a,r=>r.av/r.t),im:wa(a.filter(oi),r=>r.imp),n:new Set(a.map(r=>r.d)).size})).sort((a,b)=>b.l-a.l);
+    return`<tr><td>${g}</td><td></td><td>${f(ol,0)}</td><td>${ot}</td><td>${ot?f(ol/ot,1):"—"}</td><td>${f(wa(o,r=>r.av/r.t))}</td><td>${f(wa(o.filter(oi),r=>r.imp))}%</td><td>${f(wa(o.filter(r=>r.sc),r=>r.sc.s),0)}</td><td>${f(xl,0)}</td><td>${f(wa(x,r=>r.av))}%</td><td>${xl?f(sum(x,r=>r.lh)/xl*100,0)+"%":"—"}</td></tr>`}).join("");
+  const ot=[...by(O,r=>r.c)].map(([c,a])=>({c,nm:a[0].nm,g:a[0].g,l:sum(a,r=>r.lots),tx:sum(a,r=>r.tx),pr:wa(a,r=>r.av/r.t),im:wa(a.filter(oi),r=>r.imp),n:new Set(a.map(r=>r.d)).size,sc:wa(a.filter(r=>r.sc),r=>r.sc.s),last:(z=>z.length?z[z.length-1].sc.s:null)(a.filter(r=>r.sc).sort((x,y)=>x.d<y.d?-1:1))})).sort((a,b)=>b.l-a.l);
   const ft=[...by(F,r=>r.c)].map(([c,a])=>({c,nm:a[0].nm,g:a[0].g,l:sum(a,r=>r.lots),tx:sum(a,r=>r.tx),lo:Math.min(...a.map(r=>r.lo)),hi:Math.max(...a.map(r=>r.hi)),av:wa(a,r=>r.av),lh:sum(a,r=>r.lh),ll:sum(a,r=>r.ll)})).sort((a,b)=>b.l-a.l);
   const tr=c=>c===st.code?' class="s"':"";
-  $("#app").innerHTML=`<div class="k"><div><span class="mu">選擇權拆解張數</span><b class="n">${f(oL,0)}</b></div><div><span class="mu">成交筆數</span><b class="n">${oT}</b></div><div><span class="mu">每筆平均張數</span><b class="n">${oT?f(oL/oT,1):"—"}</b></div><div><span class="mu">前五大標的占比</span><b class="n">${top5==null?"—":f(top5,0)+"%"}</b></div><div><span class="mu">加權隱含拆解利率</span><b class="n">${f(wa(O.filter(oi),r=>r.imp))}%</b></div><div><span class="mu">固定端張數</span><b class="n">${f(fL,0)}</b></div><div><span class="mu">固定端加權利率</span><b class="n">${f(wa(F,r=>r.av))}%</b></div><div><span class="mu">固定端高端張數占比</span><b class="n">${fL?f(sum(F,r=>r.lh)/fL*100,0)+"%":"—"}</b></div></div>
-  <div class="box" style="margin-bottom:12px"><h2>分群比較</h2><div class="tw"><table><thead><tr><th>分群</th><th></th><th>選擇權張數</th><th>筆數</th><th>張/筆</th><th>權利金均/年</th><th>隱含利率</th><th>固定端張數</th><th>固定端利率</th><th>高端占比</th></tr></thead><tbody>${gt||'<tr><td colspan="10" class="empty">此區間沒有資料</td></tr>'}</tbody></table></div></div>
+  $("#app").innerHTML=`<div class="k"><div><span class="mu">選擇權拆解張數</span><b class="n">${f(oL,0)}</b></div><div><span class="mu">成交筆數</span><b class="n">${oT}</b></div><div><span class="mu">每筆平均張數</span><b class="n">${oT?f(oL/oT,1):"—"}</b></div><div><span class="mu">前五大標的占比</span><b class="n">${top5==null?"—":f(top5,0)+"%"}</b></div><div><span class="mu">高度集中標的（≥70 分）</span><b class="n">${lastSc.length?hi+" / "+lastSc.length:"—"}</b></div><div><span class="mu">加權隱含拆解利率</span><b class="n">${f(wa(O.filter(oi),r=>r.imp))}%</b></div><div><span class="mu">固定端張數</span><b class="n">${f(fL,0)}</b></div><div><span class="mu">固定端加權利率</span><b class="n">${f(wa(F,r=>r.av))}%</b></div><div><span class="mu">固定端高端張數占比</span><b class="n">${fL?f(sum(F,r=>r.lh)/fL*100,0)+"%":"—"}</b></div></div>
+  <div class="box" style="margin-bottom:12px"><h2>分群比較</h2><div class="tw"><table><thead><tr><th>分群</th><th></th><th>選擇權張數</th><th>筆數</th><th>張/筆</th><th>權利金均/年</th><th>隱含利率</th><th>籌碼分數</th><th>固定端張數</th><th>固定端利率</th><th>高端占比</th></tr></thead><tbody>${gt||'<tr><td colspan="10" class="empty">此區間沒有資料</td></tr>'}</tbody></table></div></div>
   <div class="g"><div class="box"><h2>隱含拆解利率走勢（依分群）</h2><div id="c1"></div></div><div class="box"><h2>固定端利率走勢（依分群）</h2><div id="c2"></div></div>
   <div class="box"><h2>每日成交張數</h2><div id="c3"></div></div><div class="box"><h2>個券走勢：${st.code?esc(st.code):"點選下方標的"}</h2><div id="c4"><p class="empty">點選下方表格的一檔標的</p></div></div>
   <div class="box"><h2>選擇權張數前十大標的</h2><div id="h1"></div></div><div class="box"><h2>固定端張數前十大標的</h2><div id="h2"></div></div>
-  <div class="box"><h2>年期結構：選擇權張數</h2><div id="h3"></div></div><div class="box"><h2>年期結構：固定端張數</h2><div id="h4"></div></div></div>
-  <div class="box" style="margin-bottom:12px"><h2>選擇權端：各標的（區間合計）</h2><div class="tw"><table><thead><tr><th>代號</th><th>名稱</th><th>分群</th><th>張數</th><th>筆數</th><th>張/筆</th><th>權利金均/年</th><th>隱含利率</th><th>天數</th></tr></thead><tbody>${ot.map(r=>`<tr data-c="${esc(r.c)}"${tr(r.c)}><td>${esc(r.c)}</td><td>${esc(r.nm)}</td><td>${r.g}</td><td>${f(r.l,0)}</td><td>${r.tx}</td><td>${f(r.l/r.tx,1)}</td><td>${f(r.pr)}</td><td>${f(r.im)}${r.im==null?"":"%"}</td><td>${r.n}</td></tr>`).join("")||'<tr><td colspan="9" class="empty">沒有資料</td></tr>'}</tbody></table></div></div>
+  <div class="box"><h2>籌碼集中分數前十大（區間加權）</h2><div id="h5"></div></div><div class="box"><h2>年期結構：選擇權張數</h2><div id="h3"></div></div><div class="box"><h2>年期結構：固定端張數</h2><div id="h4"></div></div></div>
+  <div class="box" style="margin-bottom:12px"><h2>選擇權端：各標的（區間合計）</h2><div class="tw"><table><thead><tr><th>代號</th><th>名稱</th><th>分群</th><th>張數</th><th>筆數</th><th>張/筆</th><th>權利金均/年</th><th>隱含利率</th><th>天數</th><th>籌碼分數</th><th>最新</th></tr></thead><tbody>${ot.map(r=>`<tr data-c="${esc(r.c)}"${tr(r.c)}><td>${esc(r.c)}</td><td>${esc(r.nm)}</td><td>${r.g}</td><td>${f(r.l,0)}</td><td>${r.tx}</td><td>${f(r.l/r.tx,1)}</td><td>${f(r.pr)}</td><td>${f(r.im)}${r.im==null?"":"%"}</td><td>${r.n}</td><td>${f(r.sc,0)}</td><td>${f(r.last,0)}</td></tr>`).join("")||'<tr><td colspan="11" class="empty">沒有資料</td></tr>'}</tbody></table></div></div>
   <div class="box"><h2>固定端：各標的（區間合計）</h2><div class="tw"><table><thead><tr><th>代號</th><th>名稱</th><th>分群</th><th>張數</th><th>筆數</th><th>利率區間 %</th><th>加權利率 %</th><th>高端張數</th><th>低端張數</th></tr></thead><tbody>${ft.map(r=>`<tr data-c="${esc(r.c)}"${tr(r.c)}><td>${esc(r.c)}</td><td>${esc(r.nm)}</td><td>${r.g}</td><td>${f(r.l,0)}</td><td>${r.tx}</td><td>${f(r.lo)}–${f(r.hi)}</td><td>${f(r.av)}</td><td>${f(r.lh,0)}</td><td>${f(r.ll,0)}</td></tr>`).join("")||'<tr><td colspan="9" class="empty">沒有資料</td></tr>'}</tbody></table></div></div>`;
   const p2=v=>f(v,2)+"%";
   chart($("#c1"),DR,ser(O,r=>r.imp),p2);chart($("#c2"),DR,ser(F,r=>r.av),p2);
   chart($("#c3"),DR,[{n:"選擇權端",c:COL[0],v:DR.map(d=>{const a=O.filter(r=>r.d===d);return a.length?sum(a,r=>r.lots):null})},{n:"固定端",c:COL[1],v:DR.map(d=>{const a=F.filter(r=>r.d===d);return a.length?sum(a,r=>r.lots):null})}],v=>f(v,0));
   if(st.code){const pick=(A,fn)=>DR.map(d=>{const a=A.filter(r=>r.d===d&&r.c===st.code&&fn(r)!=null);return a.length?wa(a,fn):null});
     chart($("#c4"),DR,[{n:"選擇權隱含利率",c:COL[0],v:pick(O,r=>r.imp)},{n:"固定端利率",c:COL[1],v:pick(F,r=>r.av)}],p2)}
+  const zq=O.filter(r=>r.c===st.code&&r.sc).sort((x,y)=>x.d<y.d?-1:1).pop();if(zq){const q=zq.sc;$("#c4").insertAdjacentHTML("beforeend",`<p class="mu">${zq.d} 籌碼分數 ${f(q.s,0)}（${q.s>=70?"高度集中":q.s>=40?"中度集中":"分散"}）：單筆規模 ${f(q.pa,0)}、占流通量 ${f(q.pb,0)}、占成交量 ${f(q.c,0)}、持續性 ${f(q.pd,0)}${q.k0==null?"":`；可拆解第 ${q.k0+1} 天，新券係數 ${f(q.m,2)}`}</p>`)}
+  hbar($("#h5"),ot.filter(r=>r.sc!=null).sort((a,b)=>b.sc-a.sc).slice(0,10).map(r=>[r.nm+" "+r.c,r.sc]),v=>f(v,0));
   hbar($("#h1"),oc.slice(0,10).map(([c,v])=>[(O.find(r=>r.c===c)||{}).nm+" "+c,v]),v=>f(v,0));
   hbar($("#h2"),ft.slice(0,10).map(r=>[r.nm+" "+r.c,r.l]),v=>f(v,0));
   const term=A=>[...by(A,r=>r.t)].sort((a,b)=>a[0]-b[0]).map(([t,a])=>[t+" 年",sum(a,r=>r.lots)]);
@@ -86,9 +100,19 @@ function preset(n){const ds=dates();st.to=ds[ds.length-1];st.from=n?ds[Math.max(
 $("#pre").onclick=e=>{const b=e.target.closest("button");if(b)preset(+b.dataset.n)};
 $("#fr").onchange=e=>{st.from=e.target.value;document.querySelectorAll("#pre button").forEach(b=>b.classList.remove("on"));render()};
 $("#to").onchange=e=>{st.to=e.target.value;document.querySelectorAll("#pre button").forEach(b=>b.classList.remove("on"));render()};
+$("#tb").onclick=()=>$("#tf").click();
+$("#tf").onchange=async e=>{const fl=e.target.files[0];if(!fl)return;let rw;try{if(/\.xlsx?$/i.test(fl.name)){const wb=XLSX.read(await fl.arrayBuffer(),{type:"array"});rw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:""})}
+  else{const b=await fl.arrayBuffer();let t;try{t=new TextDecoder("utf-8",{fatal:true}).decode(b)}catch(x){t=new TextDecoder("big5").decode(b)}rw=t.split(/\r?\n/).map(l=>l.includes("\t")?l.split("\t"):l.split(","))}}catch(x){$("#msg").textContent="無法讀取這個檔案";return}
+  const t=pT(rw),k=Object.keys(t).length;if(!k){$("#msg").textContent="沒有讀到資料，請確認 F 欄是股票代號、C 欄是 TCRI 等級";return}
+  T=t;const at=new Date().toLocaleDateString("zh-TW");try{localStorage.setItem("cbas-tcri",JSON.stringify({t,at}))}catch(x){}
+  $("#msg").textContent=`TCRI ${k} 家（本機檔案，${at} 載入）`;e.target.value="";render()};
 $("#sg").onchange=e=>{st.g=e.target.value;render()};$("#stt").onchange=e=>{st.t=e.target.value;render()};$("#fee").onchange=e=>{fee=+e.target.value||0;render()};
 $("#app").onclick=e=>{const t=e.target.closest("tr[data-c]");if(t){st.code=t.dataset.c;render()}};
 $("#sg").innerHTML='<option value="">全部</option>'+GR.map(g=>`<option>${g}</option>`).join("");
 const J=u=>fetch(u,{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject());
-Promise.all([J("data/cbas.json"),J("data/meta.json").catch(()=>({}))]).then(([d,m])=>{D={opt:d.opt||{},fix:d.fix||{},cb:d.cb||{}};M=m;const l=dates().pop();$("#msg").textContent=l?"最新資料日："+l:"";preset(22)}).catch(()=>{$("#app").innerHTML='<p class="empty">無法載入資料，請稍後重新整理。</p>'});
+const pT=rw=>{const t={};rw.forEach(x=>{const c=String(x[5]).match(/\d{4,6}/),g=String(x[2]).match(/\d/);if(c&&g)t[c[0].slice(0,4)]=g[0]});return t};
+const LT=async()=>{try{const r=await fetch("data/tcri.json",{cache:"no-store"});if(r.ok){const t=await r.json();if(t&&Object.keys(t).length)return{t,lm:r.headers.get("last-modified")}}}catch(e){}
+  for(const n of["xlsx","xls"]){try{const r=await fetch("data/tcri."+n,{cache:"no-store"});if(!r.ok)continue;const wb=XLSX.read(await r.arrayBuffer(),{type:"array"}),rw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:""}),t=pT(rw);return{t,lm:r.headers.get("last-modified")}}catch(e){}}return{t:{}}};
+Promise.all([J("data/cbas.json"),J("data/meta.json").catch(()=>({})),LT(),J("data/cbinfo.json").catch(()=>({}))]).then(([d,m,tc,ci])=>{D={opt:d.opt||{},fix:d.fix||{},cb:d.cb||{},cbv:d.cbv||{}};M=m;INFO=ci;calc();T=tc.t;let L=null;try{L=JSON.parse(localStorage.getItem("cbas-tcri"))}catch(e){}if(!Object.keys(T).length&&L&&L.t&&Object.keys(L.t).length){T=L.t;tc.lm=null;tc.at=L.at}const l=dates().pop(),k=Object.keys(T).length;
+  $("#msg").textContent=(l?"最新資料日："+l:"")+(k?`；TCRI ${k} 家`+(tc.at?`（本機檔案，${tc.at} 載入）`:tc.lm?`（檔案更新 ${new Date(tc.lm).toLocaleDateString("zh-TW")}）`:""):"；找不到 data/tcri.json，也尚未載入本機 TCRI 檔；未載入前無擔保標的都會顯示為「TCRI 未評」");preset(22)}).catch(()=>{$("#app").innerHTML='<p class="empty">無法載入資料，請稍後重新整理。</p>'});
 </script></body></html>
