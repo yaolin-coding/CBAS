@@ -23,5 +23,5 @@ jobs:
       - run: |
           git config user.name "cbas-bot"
           git config user.email "cbas-bot@users.noreply.github.com"
-          git add data/cbas.json
+          git add data/cbas.json data/cbinfo.json
           git diff --cached --quiet || (git commit -m "update data" && git push)
