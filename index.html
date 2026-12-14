@@ -21,7 +21,7 @@ svg{width:100%;height:auto;display:block}.lg span{margin-right:12px;font-size:12
 .hb{display:grid;grid-template-columns:96px 1fr 64px;gap:6px;align-items:center;margin:3px 0;font-size:12.5px}.hb i{height:12px;background:var(--a);border-radius:3px;display:block}.hb b{text-align:right;font-weight:500}
 .empty{color:var(--mu);padding:16px 0;text-align:center}:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 </style></head><body><div class="w">
-<h1>CBAS 拆解行情分析</h1>
+<h1>CBAS 拆解行情分析 <small class="mu">評分 v3</small></h1>
 <p class="mu">資料：櫃買中心資產交換日報表（選擇權端、固定收益端），每個工作日自動更新。1 張 = 面額 10 萬元。</p>
 <div class="bar" id="pre"><button data-n="5">近一週</button><button data-n="22">近一月</button><button data-n="66">近一季</button><button data-n="0">全部</button>
 <label>從 <input type="date" id="fr"></label><label>到 <input type="date" id="to"></label></div>
@@ -29,7 +29,7 @@ svg{width:100%;height:auto;display:block}.lg span{margin-right:12px;font-size:12
 <div id="app"></div>
 <p class="mu">分群：有銀行擔保者自成一組（擔保資料為 12/10 快照，新發行的可轉債會被視為無擔保）；無擔保者依 TCRI 等級，每個等級各自一組。TCRI 取自 data/tcri.json（沒有此檔時，可用「載入本機 TCRI 檔」在自己的瀏覽器載入）；以發行公司股票代號（可轉債代號前四碼）對應，並以目前的 TCRI 套用到所有歷史日期。</p>
 <p class="mu">隱含拆解利率 =（平均權利金 −（CB 均價 − 100）− 手續費）÷（100 × 年期），CB 均價取當日櫃買中心行情。固定端的高低端張數，假設平均利率為名目加權、成交只落在最高與最低兩個利率，屬估計值。</p>
-<p class="mu">籌碼集中分數（0–100）：衡量選擇權端拆解是否集中在少數大戶，是「相對近 60 個交易日全市場拆解」的位置，80 分代表比近 60 日 80% 的拆解都更集中。先算四個構面的百分位：單筆規模（張數÷筆數，30%）、占流通餘額比（30%）、占當日 CB 成交張數比（25%）、持續性（近 5 日單筆規模排名前 20% 的天數比例，15%）；成交筆數 1–2 筆時，單筆規模往 50 分收斂。加權後乘上新券係數（可拆解第 1 天為 1.5，約 30 天後降到 1），再換算成近 60 日的百分位排名，所以分數不會擠在頂端。流通餘額採目前數字，歷史日期會略為低估占比；缺少的構面會從加權中扣除。80 以上為高度集中，50 到 80 為中度，50 以下為分散。這是描述性指標，不是預測訊號。</p>
+<p class="mu">籌碼集中分數（0–100）：衡量選擇權端拆解是否集中在少數大戶，是「相對近 60 個交易日全市場拆解」的位置（每日分數）。標的表中的「籌碼排名分」，是各日分數取平均（每天等權，不以張數加權）後，在目前區間內所有標的中的排名，所以一定會拉開，不會集中在高分；「最新日分數」是最後一個交易日的每日分數。80 分代表比近 60 日 80% 的拆解都更集中。先算四個構面的百分位：單筆規模（張數÷筆數，30%）、占流通餘額比（30%）、占當日 CB 成交張數比（25%）、持續性（近 5 日單筆規模排名前 20% 的天數比例，15%）；成交筆數 1–2 筆時，單筆規模往 50 分收斂。加權後乘上新券係數（可拆解第 1 天為 1.5，約 30 天後降到 1），再換算成近 60 日的百分位排名，所以分數不會擠在頂端。流通餘額採目前數字，歷史日期會略為低估占比；缺少的構面會從加權中扣除。80 以上為高度集中，50 到 80 為中度，50 以下為分散。這是描述性指標，不是預測訊號。</p>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
@@ -74,8 +74,9 @@ function render(){
   const lastSc=[...by(O.filter(r=>r.sc),r=>r.c)].map(([c,a])=>a.sort((x,y)=>x.d<y.d?-1:1).pop()),hi=lastSc.filter(r=>r.sc.s>=80).length,top5=oL?sum(oc.slice(0,5),x=>x[1])/oL*100:null;
   const ser=(A,fn)=>GR.map((g,i)=>({n:g,c:COL[i],v:DR.map(d=>{const a=A.filter(r=>r.d===d&&r.g===g&&fn(r)!=null);return a.length?wa(a,fn):null})}));
   const gt=GR.map(g=>{const o=O.filter(r=>r.g===g),x=F.filter(r=>r.g===g);if(!o.length&&!x.length)return"";const ol=sum(o,r=>r.lots),ot=sum(o,r=>r.tx),xl=sum(x,r=>r.lots);
-    return`<tr><td>${g}</td><td></td><td>${f(ol,0)}</td><td>${ot}</td><td>${ot?f(ol/ot,1):"—"}</td><td>${f(wa(o,r=>r.av/r.t))}</td><td>${f(wa(o.filter(oi),r=>r.imp))}%</td><td>${f(wa(o.filter(r=>r.sc),r=>r.sc.s),0)}</td><td>${f(xl,0)}</td><td>${f(wa(x,r=>r.av))}%</td><td>${xl?f(sum(x,r=>r.lh)/xl*100,0)+"%":"—"}</td></tr>`}).join("");
-  const ot=[...by(O,r=>r.c)].map(([c,a])=>({c,nm:a[0].nm,g:a[0].g,l:sum(a,r=>r.lots),tx:sum(a,r=>r.tx),pr:wa(a,r=>r.av/r.t),im:wa(a.filter(oi),r=>r.imp),n:new Set(a.map(r=>r.d)).size,sc:wa(a.filter(r=>r.sc),r=>r.sc.s),last:(z=>z.length?z[z.length-1].sc.s:null)(a.filter(r=>r.sc).sort((x,y)=>x.d<y.d?-1:1))})).sort((a,b)=>b.l-a.l);
+    return`<tr><td>${g}</td><td></td><td>${f(ol,0)}</td><td>${ot}</td><td>${ot?f(ol/ot,1):"—"}</td><td>${f(wa(o,r=>r.av/r.t))}</td><td>${f(wa(o.filter(oi),r=>r.imp))}%</td><td>${f(wa(o.filter(r=>r.sc),r=>r.sc.s,()=>1),0)}</td><td>${f(xl,0)}</td><td>${f(wa(x,r=>r.av))}%</td><td>${xl?f(sum(x,r=>r.lh)/xl*100,0)+"%":"—"}</td></tr>`}).join("");
+  const ot=[...by(O,r=>r.c)].map(([c,a])=>({c,nm:a[0].nm,g:a[0].g,l:sum(a,r=>r.lots),tx:sum(a,r=>r.tx),pr:wa(a,r=>r.av/r.t),im:wa(a.filter(oi),r=>r.imp),n:new Set(a.map(r=>r.d)).size,sc:wa(a.filter(r=>r.sc),r=>r.sc.s,()=>1),last:(z=>z.length?z[z.length-1].sc.s:null)(a.filter(r=>r.sc).sort((x,y)=>x.d<y.d?-1:1))})).sort((a,b)=>b.l-a.l);
+  {const sa=ot.filter(r=>r.sc!=null).map(r=>r.sc).sort((a,b)=>a-b);ot.forEach(r=>{r.avg=r.sc;r.sc=r.sc==null?null:pr(sa,r.sc)})}
   const ft=[...by(F,r=>r.c)].map(([c,a])=>({c,nm:a[0].nm,g:a[0].g,l:sum(a,r=>r.lots),tx:sum(a,r=>r.tx),lo:Math.min(...a.map(r=>r.lo)),hi:Math.max(...a.map(r=>r.hi)),av:wa(a,r=>r.av),lh:sum(a,r=>r.lh),ll:sum(a,r=>r.ll)})).sort((a,b)=>b.l-a.l);
   const tr=c=>c===st.code?' class="s"':"";
   $("#app").innerHTML=`<div class="k"><div><span class="mu">選擇權拆解張數</span><b class="n">${f(oL,0)}</b></div><div><span class="mu">成交筆數</span><b class="n">${oT}</b></div><div><span class="mu">每筆平均張數</span><b class="n">${oT?f(oL/oT,1):"—"}</b></div><div><span class="mu">前五大標的占比</span><b class="n">${top5==null?"—":f(top5,0)+"%"}</b></div><div><span class="mu">高度集中標的（≥80 分）</span><b class="n">${lastSc.length?hi+" / "+lastSc.length:"—"}</b></div><div><span class="mu">加權隱含拆解利率</span><b class="n">${f(wa(O.filter(oi),r=>r.imp))}%</b></div><div><span class="mu">固定端張數</span><b class="n">${f(fL,0)}</b></div><div><span class="mu">固定端加權利率</span><b class="n">${f(wa(F,r=>r.av))}%</b></div><div><span class="mu">固定端高端張數占比</span><b class="n">${fL?f(sum(F,r=>r.lh)/fL*100,0)+"%":"—"}</b></div></div>
@@ -83,8 +84,8 @@ function render(){
   <div class="g"><div class="box"><h2>隱含拆解利率走勢（依分群）</h2><div id="c1"></div></div><div class="box"><h2>固定端利率走勢（依分群）</h2><div id="c2"></div></div>
   <div class="box"><h2>每日成交張數</h2><div id="c3"></div></div><div class="box"><h2>個券走勢：${st.code?esc(st.code):"點選下方標的"}</h2><div id="c4"><p class="empty">點選下方表格的一檔標的</p></div></div>
   <div class="box"><h2>選擇權張數前十大標的</h2><div id="h1"></div></div><div class="box"><h2>固定端張數前十大標的</h2><div id="h2"></div></div>
-  <div class="box"><h2>籌碼集中分數前十大（區間加權）</h2><div id="h5"></div></div><div class="box"><h2>年期結構：選擇權張數</h2><div id="h3"></div></div><div class="box"><h2>年期結構：固定端張數</h2><div id="h4"></div></div></div>
-  <div class="box" style="margin-bottom:12px"><h2>選擇權端：各標的（區間合計）</h2><div class="tw"><table><thead><tr><th>代號</th><th>名稱</th><th>分群</th><th>張數</th><th>筆數</th><th>張/筆</th><th>權利金均/年</th><th>隱含利率</th><th>天數</th><th>籌碼分數</th><th>最新</th></tr></thead><tbody>${ot.map(r=>`<tr data-c="${esc(r.c)}"${tr(r.c)}><td>${esc(r.c)}</td><td>${esc(r.nm)}</td><td>${r.g}</td><td>${f(r.l,0)}</td><td>${r.tx}</td><td>${f(r.l/r.tx,1)}</td><td>${f(r.pr)}</td><td>${f(r.im)}${r.im==null?"":"%"}</td><td>${r.n}</td><td>${f(r.sc,0)}</td><td>${f(r.last,0)}</td></tr>`).join("")||'<tr><td colspan="11" class="empty">沒有資料</td></tr>'}</tbody></table></div></div>
+  <div class="box"><h2>籌碼集中分數前十大（區間排名）</h2><div id="h5"></div></div><div class="box"><h2>年期結構：選擇權張數</h2><div id="h3"></div></div><div class="box"><h2>年期結構：固定端張數</h2><div id="h4"></div></div></div>
+  <div class="box" style="margin-bottom:12px"><h2>選擇權端：各標的（區間合計）</h2><div class="tw"><table><thead><tr><th>代號</th><th>名稱</th><th>分群</th><th>張數</th><th>筆數</th><th>張/筆</th><th>權利金均/年</th><th>隱含利率</th><th>天數</th><th>籌碼排名分</th><th>最新日分數</th></tr></thead><tbody>${ot.map(r=>`<tr data-c="${esc(r.c)}"${tr(r.c)}><td>${esc(r.c)}</td><td>${esc(r.nm)}</td><td>${r.g}</td><td>${f(r.l,0)}</td><td>${r.tx}</td><td>${f(r.l/r.tx,1)}</td><td>${f(r.pr)}</td><td>${f(r.im)}${r.im==null?"":"%"}</td><td>${r.n}</td><td>${f(r.sc,0)}</td><td>${f(r.last,0)}</td></tr>`).join("")||'<tr><td colspan="11" class="empty">沒有資料</td></tr>'}</tbody></table></div></div>
   <div class="box"><h2>固定端：各標的（區間合計）</h2><div class="tw"><table><thead><tr><th>代號</th><th>名稱</th><th>分群</th><th>張數</th><th>筆數</th><th>利率區間 %</th><th>加權利率 %</th><th>高端張數</th><th>低端張數</th></tr></thead><tbody>${ft.map(r=>`<tr data-c="${esc(r.c)}"${tr(r.c)}><td>${esc(r.c)}</td><td>${esc(r.nm)}</td><td>${r.g}</td><td>${f(r.l,0)}</td><td>${r.tx}</td><td>${f(r.lo)}–${f(r.hi)}</td><td>${f(r.av)}</td><td>${f(r.lh,0)}</td><td>${f(r.ll,0)}</td></tr>`).join("")||'<tr><td colspan="9" class="empty">沒有資料</td></tr>'}</tbody></table></div></div>`;
   const p2=v=>f(v,2)+"%";
   chart($("#c1"),DR,ser(O,r=>r.imp),p2);chart($("#c2"),DR,ser(F,r=>r.av),p2);
