@@ -1,7 +1,10 @@
 """每日下載櫃買中心 CBAS 日報表（CBdas001 選擇權端、CBdas002 固定端）與 CB 行情，存成 data/cbas.json。
 用法：python scripts/update.py [回補天數，預設 10]"""
 import csv, io, json, os, re, sys, time, datetime as dt, urllib.request
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "cbas.json")
+BASE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
+OUT = os.path.join(BASE_DIR, "cbas.json")
+INFO_OUT = os.path.join(BASE_DIR, "cbinfo.json")
+INFO_URL = "https://www.tpex.org.tw/openapi/v1/bond_ISSBD5_data"
 URL = "https://www.tpex.org.tw/www/zh-tw/extendProduct/statTrDl?type=daily&fileName=CBdas00%d&date=%s"
 CBURL = "https://www.tpex.org.tw/storage/bond_zone/tradeinfo/cb/%d/%s/RSta0113.%s-C.csv"
 UA = {"User-Agent": "Mozilla/5.0 (cbas-desk)"}
@@ -47,22 +50,43 @@ def parse(raw):
             except ValueError: pass
     return kind, out
 
-def cb_avg(day):
+def cb_day(day):
+    """回傳 (均價, 成交張數)；成交張數含全市場合計（代號 _all）。"""
     raw = get(CBURL % (day.year, day.strftime("%Y%m"), day.strftime("%Y%m%d")))
-    if not raw: return None
+    if not raw: return None, None
     t = raw.decode("big5", errors="ignore")
-    if "BODY" not in t: return None
-    res = {}
+    if "BODY" not in t: return None, None
+    avg, vol = {}, {}
     for r in csv.reader(io.StringIO(t)):
         if len(r) >= 16 and r[0] == "BODY" and r[1].strip():
-            try: res[r[1].strip()] = num(r[12])
+            code = "_all" if r[1].strip() == "合計" else r[1].strip()
+            try: vol[code] = num(r[10])
             except ValueError: pass
-    return res
+            try: avg[code] = num(r[12])
+            except ValueError: pass
+    return avg, vol
+
+def fetch_info():
+    """可轉債發行日、發行額、流通餘額（櫃買中心開放資料），成功才覆蓋 cbinfo.json。"""
+    raw = get(INFO_URL)
+    if not raw: return
+    try:
+        rows = json.loads(raw.decode("utf-8"))
+        info = {}
+        for x in rows:
+            c = str(x.get("BondCode", "")).strip()
+            if c and x.get("IssueDate"):
+                info[c] = [str(x["IssueDate"]), num(x.get("IssueAmount") or 0), num(x.get("OutstandingAmount") or 0)]
+        if len(info) > 50:
+            json.dump(info, open(INFO_OUT, "w", encoding="utf-8"), separators=(",", ":"))
+            print("發行資料：%d 檔" % len(info))
+    except Exception as e:
+        print("發行資料讀取失敗", e)
 
 def main(days):
     try: D = json.load(open(OUT, encoding="utf-8"))
     except Exception: D = {}
-    for k in ("opt", "fix", "cb"): D.setdefault(k, {})
+    for k in ("opt", "fix", "cb", "cbv"): D.setdefault(k, {})
     D["miss"] = []
     D.setdefault("miss404", [])
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
@@ -80,13 +104,15 @@ def main(days):
             kind, rows = parse(raw)
             print(iso, "CBdas00%d" % n, kind, len(rows), "筆" if rows else "（無資料）head=%r" % raw[:60])
             if rows and kind: D[kind][iso] = rows; got = True
-        if iso in D["opt"] and iso not in D["cb"]:
-            cb = cb_avg(d)
-            if cb: D["cb"][iso] = cb
+        if (iso in D["opt"] or iso in D["fix"]) and iso not in D["cbv"]:
+            avg, vol = cb_day(d)
+            if avg: D["cb"][iso] = avg
+            if vol: D["cbv"][iso] = vol
         if got and iso in D["miss404"]: D["miss404"].remove(iso)
         if not got and html and iso not in D["miss404"]: D["miss404"].append(iso)
-    for k in ("opt", "fix", "cb"):  # 只留最近 400 天
+    for k in ("opt", "fix", "cb", "cbv"):  # 只留最近 400 天
         for old in sorted(D[k])[:-400]: del D[k][old]
+    fetch_info()
     json.dump(D, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("完成：選擇權 %d 天、固定端 %d 天" % (len(D["opt"]), len(D["fix"])))
 
